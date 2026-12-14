@@ -15,7 +15,7 @@ if errorlevel 1 goto failed
 if errorlevel 1 goto failed
 
 :run
-".venv\Scripts\python.exe" butterfly_viewer\rti_compare.py %*
+".venv\Scripts\python.exe" app\rti_compare.py %*
 if errorlevel 1 pause
 goto :eof
 

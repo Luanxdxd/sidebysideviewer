@@ -18,4 +18,4 @@ if [ ! -x .venv/bin/python ]; then
 		exit 1
 	fi
 fi
-.venv/bin/python butterfly_viewer/rti_compare.py "$@" || read -r -p "Something went wrong (see above). Press Enter to close..."
+.venv/bin/python app/rti_compare.py "$@" || read -r -p "Something went wrong (see above). Press Enter to close..."

@@ -4,8 +4,8 @@
 
 Start this file to open the app:  python rti_compare.py  [A.ptm] [B.ptm]
 
-Built on Butterfly Viewer (the original multi-image viewer stays available under
-the menu "Extra"). The comparison features are ported from the web tool "RTI Compare":
+Started as a fork of Butterfly Viewer (https://github.com/olive-groves/butterfly_viewer).
+The comparison features are ported from the web tool "RTI Compare":
 linked view and light, raking light presets, alignment of B, and PNG screenshots.
 """
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -84,7 +84,6 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         self.workers = []
         self.mode = "side"
         self.align = dict(NO_ALIGNMENT)
-        self.butterfly = None
         self._syncing = False
 
         self._build_canvases()
@@ -246,9 +245,6 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         self.act_flip.setToolTip("PTM and RTI files store the bottom row first. "
                                  "Switch off if your captures appear upside down.")
         self.act_flip.toggled.connect(self.reload_all)
-
-        m = self.menuBar().addMenu("&Extra")
-        m.addAction("Butterfly image viewer (photos: PNG, JPEG, TIFF)…", self.open_butterfly)
 
         m = self.menuBar().addMenu("&Help")
         m.addAction("How to use", self.show_help)
@@ -454,16 +450,7 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         else:
             QtWidgets.QMessageBox.warning(self, APPNAME, "Could not save the screenshot to\n" + path)
 
-    # ------------------------------------------------------------------ extra
-
-    def open_butterfly(self):
-        """The original Butterfly Viewer, for comparing ordinary photos."""
-        from butterfly_viewer import MultiViewMainWindow
-        if self.butterfly is None:
-            self.butterfly = MultiViewMainWindow()
-            self.butterfly.setWindowTitle("Butterfly Viewer")
-        self.butterfly.show()
-        self.butterfly.raise_()
+    # ------------------------------------------------------------------ help
 
     def show_help(self):
         QtWidgets.QMessageBox.information(self, "How to use", (
@@ -507,8 +494,6 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         self.settings.setValue("geometry", self.saveGeometry())
         for worker in list(self.workers):
             worker.wait(5000)
-        if self.butterfly is not None:
-            self.butterfly.close()
         super().closeEvent(e)
 
 

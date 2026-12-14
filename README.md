@@ -4,9 +4,8 @@ Vergelijk twee RTI-opnames (**.ptm** of **.rti**) van hetzelfde object. Zo zie j
 of glas in een maand verder is gedegradeerd. Je kunt ze **naast elkaar** bekijken of met een
 **curtain** (een schuifbalk: links opname A, rechts opname B).
 
-Gebouwd op [Butterfly Viewer](https://github.com/olive-groves/butterfly_viewer) (GPL-3.0).
+Begonnen als fork van [Butterfly Viewer](https://github.com/olive-groves/butterfly_viewer) (GPL-3.0).
 De vergelijkfuncties komen uit onze webtool [rti-compare](https://github.com/Luanxdxd/rti-compare).
-De originele Butterfly Viewer, voor gewone foto's (PNG, JPEG, TIFF), zit nog in de app onder het menu **Extra**.
 
 ---
 
@@ -87,29 +86,25 @@ In de map **`voorbeelden`** staan twee kunstmatige test-PTM's. In opname B is ee
 
 | Bestand | Rol |
 |---|---|
-| `butterfly_viewer/rti_compare.py` | **startpunt**: hoofdvenster, knoppen, modi, laden, uitlijning, screenshot |
-| `butterfly_viewer/rti_canvas.py` | beeldvlak: pannen/zoomen, licht, curtain, lichtbol |
-| `butterfly_viewer/rti_formats.py` | inlezen en herbelichten van .ptm en .rti (HSH) met numpy |
-| `butterfly_viewer/butterfly_viewer.py` + `aux_*.py` | originele Butterfly Viewer (menu Extra) |
+| `app/rti_compare.py` | **startpunt**: hoofdvenster, knoppen, modi, laden, uitlijning, screenshot |
+| `app/rti_canvas.py` | beeldvlak: pannen/zoomen, licht, curtain, lichtbol |
+| `app/rti_formats.py` | inlezen en herbelichten van .ptm en .rti (HSH) met numpy |
 | `start-windows.bat`, `start-mac.command`, `start-linux.sh` | maken de eerste keer `.venv` aan en starten de app |
 
 Handmatig starten:
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python butterfly_viewer/rti_compare.py [A.ptm] [B.rti]
+.venv/bin/python app/rti_compare.py [A.ptm] [B.rti]
 ```
 
 Alleen het zichtbare deel van het beeld wordt herbelicht, op schermresolutie. Daardoor blijft
 ook een opname van 4000 × 3000 pixels vlot (ongeveer 0,1 s per beeld).
 
 ### Weggelaten t.o.v. Butterfly Viewer
-- de Windows-installer (`installer/`) en `environment.yml` (vastgezet op Python 3.6).
-  In plaats daarvan: `requirements.txt` en de startbestanden.
-
-### Aangepast in Butterfly Viewer
-Kleine reparaties zodat het origineel ook op nieuwe Python-versies (3.10+) werkt:
-kommagetallen waar Qt hele getallen verwacht, en `import sip` → `from PyQt5 import sip`.
+De hele originele fotoviewer (meerdere vensters, sliding overlays voor PNG/JPEG/TIFF, linialen,
+opmerkingen), de Windows-installer en `environment.yml`. Alleen RTI Compare is over.
+De geschiedenis van Butterfly Viewer staat nog in git.
 
 ## Licentie
-GPL-3.0-or-later, net als Butterfly Viewer (zie `LICENSE.txt`). Originele README: `README-butterfly-original.md`.
+GPL-3.0-or-later, net als Butterfly Viewer (zie `LICENSE.txt`).
