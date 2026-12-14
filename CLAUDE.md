@@ -39,6 +39,7 @@ coefficient layout (assumed per colour plane), HSH scale/bias, and row orientati
 ## Ready-to-run downloads
 `.github/workflows/build.yml` bundles the app with PyInstaller (onedir, windowed) on
 windows-latest and macos-latest (Apple silicon only), runs `--selftest` on the example
-files, and on a `v*` tag publishes RTI-Compare-Windows.zip and RTI-Compare-Mac.zip as a
-GitHub Release. Unsigned: first launch needs "More info → Run anyway" (Windows) or
+files, and when a release is published on GitHub attaches RTI-Compare-Windows.zip and RTI-Compare-Mac.zip to it.
+This cloud environment may not push tags: the owner publishes releases in the GitHub UI.
+Unsigned: first launch needs "More info → Run anyway" (Windows) or
 right-click → Open (Mac). The start scripts stay for developers.

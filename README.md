@@ -108,7 +108,7 @@ In de map **`voorbeelden`** staan twee kunstmatige test-PTM's. In opname B is ee
 
 ### Een nieuwe kant-en-klare versie uitbrengen
 Maak op GitHub een nieuwe release met een tag als `v0.2.0` (Releases → **Draft a new release** →
-**Choose a tag** → typ de nieuwe versie → **Publish release**). Of push zo'n tag met git.
+**Choose a tag** → typ de nieuwe versie → **Publish release**).
 GitHub bouwt dan in ongeveer 10 minuten beide versies, test of ze opstarten
 (`--selftest`) en zet ze bij de release. Alleen een testbouw zonder release: tabblad **Actions** →
 **Build apps** → **Run workflow**; de bestanden staan dan onder **Artifacts**.
