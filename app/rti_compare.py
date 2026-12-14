@@ -540,15 +540,41 @@ def compose_screenshot(shots, labels, lights, footer=""):
     return out
 
 
+def selftest(paths):
+    """Used by the automatic builds: load and render the given files, draw the window, exit.
+
+    Exit code 0 = everything works. No window is shown.
+    """
+    win = RtiCompareWindow()
+    win.resize(1200, 800)
+    win.images = [load_rti(os.path.abspath(p)) for p in paths[:2]]
+    win.paths = [os.path.abspath(p) for p in paths[:2]]
+    win._set_layers()
+    for mode in ("side", "curtain"):
+        win.set_mode(mode)
+        win.reset_view()
+        win.grab()
+    for image in win.images:
+        image.render((0.3, 0.4), step=4)
+    return 0
+
+
 def main():
+    if "--selftest" in sys.argv:
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
     QtCore.QSettings.setDefaultFormat(QtCore.QSettings.IniFormat)
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
     app.setOrganizationName("sidebysideviewer")
     app.setApplicationName(APPNAME)
-    win = RtiCompareWindow()
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if "--selftest" in sys.argv:
+        try:
+            sys.exit(selftest(args))
+        except Exception:
+            sys.exit(1)
+    win = RtiCompareWindow()
     if args:
         for i, path in enumerate(args[:2]):
             win.load_file(i, os.path.abspath(path))

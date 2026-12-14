@@ -9,7 +9,21 @@ De vergelijkfuncties komen uit onze webtool [rti-compare](https://github.com/Lua
 
 ---
 
-## De app starten (stap voor stap)
+## Snel starten: kant-en-klare versie (geen Python nodig)
+
+1. Ga naar **https://github.com/Luanxdxd/sidebysideviewer/releases** en open de bovenste (nieuwste) versie.
+2. Download onder **Assets**:
+   - **Windows:** `RTI-Compare-Windows.zip`. Pak uit en dubbelklik in de map op **RTI Compare.exe**.
+     De eerste keer waarschuwt Windows misschien: klik **Meer info → Toch uitvoeren**.
+   - **Mac (Apple-chip, M1 of nieuwer):** `RTI-Compare-Mac.zip`. Pak uit en sleep **RTI Compare** naar Programma's.
+     De eerste keer: klik met rechts op de app → **Open** → **Open**. Lukt dat niet, ga dan naar
+     Systeeminstellingen → Privacy en beveiliging en klik onderaan op **Open toch**.
+
+De stappen hieronder zijn alleen nodig als je met de code zelf werkt.
+
+---
+
+## De app starten vanuit de code (stap voor stap)
 
 ### Eenmalig: Python installeren
 1. Ga naar **https://www.python.org/downloads/** en klik op de gele knop **Download Python**.
@@ -90,6 +104,14 @@ In de map **`voorbeelden`** staan twee kunstmatige test-PTM's. In opname B is ee
 | `app/rti_canvas.py` | beeldvlak: pannen/zoomen, licht, curtain, lichtbol |
 | `app/rti_formats.py` | inlezen en herbelichten van .ptm en .rti (HSH) met numpy |
 | `start-windows.bat`, `start-mac.command`, `start-linux.sh` | maken de eerste keer `.venv` aan en starten de app |
+| `.github/workflows/build.yml` | bouwt de kant-en-klare Windows- en Mac-versie (PyInstaller) |
+
+### Een nieuwe kant-en-klare versie uitbrengen
+Maak op GitHub een nieuwe release met een tag als `v0.2.0` (Releases → **Draft a new release** →
+**Choose a tag** → typ de nieuwe versie → **Publish release**). Of push zo'n tag met git.
+GitHub bouwt dan in ongeveer 10 minuten beide versies, test of ze opstarten
+(`--selftest`) en zet ze bij de release. Alleen een testbouw zonder release: tabblad **Actions** →
+**Build apps** → **Run workflow**; de bestanden staan dan onder **Artifacts**.
 
 Handmatig starten:
 ```bash

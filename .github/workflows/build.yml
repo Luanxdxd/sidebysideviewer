@@ -1,0 +1,90 @@
+# Builds ready-to-run versions of RTI Compare for Windows and macOS.
+#
+# - Push a tag like v0.1.0  -> builds both and publishes them as a GitHub Release.
+# - "Run workflow" button on the Actions tab -> builds both; download them under "Artifacts".
+
+name: Build apps
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: RTI-Compare-Windows.zip
+          - os: macos-latest
+            asset: RTI-Compare-Mac.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build
+        run: pyinstaller --noconfirm --clean --windowed --name "RTI Compare" --paths app app/rti_compare.py
+
+      - name: Self-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\RTI Compare\RTI Compare.exe" -Wait -PassThru `
+            -ArgumentList '--selftest', 'voorbeelden\voorbeeld_A_oktober.ptm', 'voorbeelden\voorbeeld_B_november.ptm'
+          if ($p.ExitCode -ne 0) { throw "Self-test failed with exit code $($p.ExitCode)" }
+
+      - name: Self-test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          "dist/RTI Compare.app/Contents/MacOS/RTI Compare" --selftest \
+            voorbeelden/voorbeeld_A_oktober.ptm voorbeelden/voorbeeld_B_november.ptm
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "dist\RTI Compare" -DestinationPath "${{ matrix.asset }}"
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "dist/RTI Compare.app" "${{ matrix.asset }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            RTI-Compare-Windows.zip
+            RTI-Compare-Mac.zip
+          body: |
+            ## Downloaden en starten (geen Python nodig)
+
+            **Windows:** download `RTI-Compare-Windows.zip`, pak uit en dubbelklik in de map op **RTI Compare.exe**.
+            De eerste keer waarschuwt Windows misschien ("Windows heeft uw pc beschermd"): klik **Meer info → Toch uitvoeren**.
+
+            **Mac (Apple-chip, M1 of nieuwer):** download `RTI-Compare-Mac.zip`, pak uit en sleep **RTI Compare** naar Programma's.
+            De eerste keer: klik met rechts op de app → **Open** → **Open**. Lukt dat niet, ga dan naar
+            Systeeminstellingen → Privacy en beveiliging en klik onderaan op **Open toch**.
