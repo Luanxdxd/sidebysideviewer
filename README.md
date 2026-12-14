@@ -1,69 +1,115 @@
-<div id="user-content-toc" align="center">
-  <ul>
-    <summary>
-      <h2 style="display: inline-block;">
-        <a href="https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#download-and-install">Download</a>
-        ·
-        <a href="https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#tutorial">Tutorial</a>
-        <br>
-        <a href="https://olive-groves.github.io/butterfly_registrator/butterfly_registrator.html">Butterfly Registrator</a>
-      </h2>
-    </summary>
-  </ul>
-</div>
+# Side by Side Viewer – RTI Compare
 
-<h1 align="center"> 
-  Butterfly Viewer
-</h1>
+Vergelijk twee RTI-opnames (**.ptm** of **.rti**) van hetzelfde object. Zo zie je bijvoorbeeld
+of glas in een maand verder is gedegradeerd. Je kunt ze **naast elkaar** bekijken of met een
+**curtain** (een schuifbalk: links opname A, rechts opname B).
 
-<p align="center">
-  <img src="https://olive-groves.github.io/butterfly_viewer/images/viewer_sliding_overlay.gif" alt="Animated screencapture of the Butterfly Viewer showing a sliding overlay with three images being panned and zoomed.">
-  <br />
-  <i>Sliding overlays¹</i>
-</p>
+Gebouwd op [Butterfly Viewer](https://github.com/olive-groves/butterfly_viewer) (GPL-3.0).
+De vergelijkfuncties komen uit onze webtool [rti-compare](https://github.com/Luanxdxd/rti-compare).
+De originele Butterfly Viewer, voor gewone foto's (PNG, JPEG, TIFF), zit nog in de app onder het menu **Extra**.
 
-<p align="center">
-  <img src="https://olive-groves.github.io/butterfly_viewer/images/viewer_dragdrop_sync.gif" alt="Animated screencapture of the Butterfly Viewer showing image files loaded via drag-and-drop and then synchronously panned and zoomed.">
-  <br />
-  <i>Synchronized pan and zoom¹</i>
-</p>
+---
 
-Butterfly Viewer is a desktop multi-image viewer with sliding overlays, synchronized pan and zoom, and other handy features to rapidly compare local image files side by side. This can be useful for visually inspecting painting research data such as high-res and raking-light photos, X-rays, and element maps from XRF and RIS.
+## De app starten (stap voor stap)
 
-The Viewer runs as an [installable Windows executable](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#windows-executable), a [macOS app](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#macos-app), or directly on its [Python source code](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#python). 
+### Eenmalig: Python installeren
+1. Ga naar **https://www.python.org/downloads/** en klik op de gele knop **Download Python**.
+2. Open het gedownloade bestand.
+   - **Windows:** zet onderaan het vinkje bij **"Add python.exe to PATH"** en klik **Install Now**.
+   - **Mac:** klik steeds op **Doorgaan** / **Installeer**.
 
-Most types of PNG, JPEG, and TIFF can be loaded into the Viewer. 
+### Eenmalig: de app downloaden
+1. Ga naar **https://github.com/Luanxdxd/sidebysideviewer**.
+2. Klik op de groene knop **Code** en daarna op **Download ZIP**.
+3. Pak het ZIP-bestand uit: dubbelklik erop (Mac) of klik met rechts → **Alles uitpakken** (Windows).
+   Zet de map op een handige plek, bijvoorbeeld in Documenten.
 
-[Butterfly Registrator](https://olive-groves.github.io/butterfly_registrator/butterfly_registrator.html) can be used to create aligned copies of your images so you can more accurately compare them with synced movement and sliding overlays in the Viewer. The Registrator helps you align (or *register*) images to a given reference image such that their heights and widths match and the features within those images line up.
+### Windows: starten
+1. Open de map en dubbelklik op **`start-windows.bat`**.
+   Waarschuwt Windows ("Windows heeft uw pc beschermd")? Klik op **Meer info** en dan op **Toch uitvoeren**.
+2. **De eerste keer** installeert het zwarte venster een paar onderdelen. Dat duurt een paar minuten
+   en heeft internet nodig. Daarna gaat het meteen.
+3. De app opent. Laat het zwarte venster open zolang je werkt. Sluit de app om te stoppen.
 
-<sup>¹*Small Pear Tree in Blossom* by Vincent van Gogh. Credits: Van Gogh Museum, Amsterdam (Vincent van Gogh Foundation)</sup>
+### Mac: starten
+Eenmalig, alleen de eerste keer:
+1. Open **Terminal**: druk ⌘ + spatie, typ "Terminal" en druk op Enter.
+2. Typ `chmod +x ` (met een spatie erachter), sleep het bestand **`start-mac.command`** in het
+   Terminal-venster en druk op Enter.
 
-<p align="center">
-  <img src="https://olive-groves.github.io/butterfly_viewer/images/viewer_eindhoven.jpg" alt="Screenshot of the Butterfly Viewer showing six photographs arranged automatically as a grid.">
-  <br />
-  <i>Auto-arranging side-by-side image windows</i>
-</p>
+Daarna elke keer:
+1. Dubbelklik op **`start-mac.command`**. Geeft de Mac een waarschuwing over een onbekende
+   ontwikkelaar? Klik met rechts op het bestand → **Open** → **Open**.
+2. De eerste keer worden een paar onderdelen geïnstalleerd (een paar minuten). Daarna opent de app.
 
-<p align="center">
-  <img src="https://olive-groves.github.io/butterfly_viewer/images/sync_by_modes.gif" alt="Animated screencapture of Butterfly Viewer showing the four synchronized zooming modes.">
-  <br />
-  <i>Synchronized zooming modes</i>
-</p>
+### Proberen zonder eigen bestanden
+In de map **`voorbeelden`** staan twee kunstmatige test-PTM's. In opname B is een "kras" bijgekomen.
 
-## How-to's
+---
 
-Our [Butterfly Viewer page](https://olive-groves.github.io/butterfly_viewer) documents how to install and use the Viewer, as well how contribute to it as a developer. 
+## Gebruik
 
-### Install as [Windows executable](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#windows-executable)
+1. Klik bij **A** op **Choose file…** en kies een .ptm- of .rti-bestand. Doe hetzelfde bij **B**.
+   Je kunt een bestand ook op het linker of rechter beeld slepen.
+   Vul eventueel een label in, bijvoorbeeld "Glas – 19 okt".
+2. Kies **Side by side** (naast elkaar) of **Curtain**.
 
-### Add as [macOS app](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#macos-app)
+| Bediening | Doet |
+|---|---|
+| Slepen | pannen |
+| Scrollwiel | zoomen rond de muis |
+| Ctrl + klik/slepen (Mac: ⌘) | lichtrichting; midden = van boven, rand = strijklicht |
+| Curtain-hendel slepen | curtain verschuiven (ook met de pijltjestoetsen ← →, met Shift grotere stappen) |
 
-### Run on [Python](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#python)
+- **Link view / Link light**: A en B bewegen en worden belicht samen (standaard aan).
+- **Raking light from Top/Right/Bottom/Left at …°**: vaste lichtrichtingen (strijklicht),
+  zodat je steeds exact hetzelfde licht vergelijkt. **Overhead** = recht van boven.
+- **Align B…**: verschuif, schaal of draai B als de opnames niet precies op elkaar liggen.
+  Controleer dat met de curtain. De uitlijning wordt per paar bestanden onthouden.
+  Heeft B een andere resolutie, dan wordt B automatisch even breed gemaakt als A.
+- **Screenshot (PNG)**: A en B naast elkaar, met dezelfde uitsnede en hetzelfde licht,
+  met labels, lichtrichting, uitlijning en datum.
+- De app onthoudt je laatste bestanden, labels, curtain-positie en uitlijningen.
+- **Staan je opnames op z'n kop?** Zet in het menu **View** het vinkje bij
+  "Files are stored bottom-up" uit.
 
-### [Tutorial](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#tutorial) of main features
+### Welke bestanden werken?
+| Bestand | Ondersteund |
+|---|---|
+| `.ptm` LRGB, RGB, LUM (ongecomprimeerd, uit RTIBuilder / PTMfitter) | ja |
+| `.rti` HSH met 4, 9 of 16 termen (uit RTIBuilder) | ja |
+| `.ptm` met JPEG-compressie | nee. Exporteer die opnieuw zonder compressie. |
+| OpenLIME-exportmappen (online, S3) | nee. Gebruik daarvoor de webtool rti-compare. |
 
-### [Help](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#help) with common questions
+---
 
-### [Developers](https://olive-groves.github.io/butterfly_viewer/butterfly_viewer.html#developers)
+## Voor ontwikkelaars
 
-Or see the source markdown file in the `docs` branch under `docs/DEVELOPERS.md`.
+| Bestand | Rol |
+|---|---|
+| `butterfly_viewer/rti_compare.py` | **startpunt**: hoofdvenster, knoppen, modi, laden, uitlijning, screenshot |
+| `butterfly_viewer/rti_canvas.py` | beeldvlak: pannen/zoomen, licht, curtain, lichtbol |
+| `butterfly_viewer/rti_formats.py` | inlezen en herbelichten van .ptm en .rti (HSH) met numpy |
+| `butterfly_viewer/butterfly_viewer.py` + `aux_*.py` | originele Butterfly Viewer (menu Extra) |
+| `start-windows.bat`, `start-mac.command`, `start-linux.sh` | maken de eerste keer `.venv` aan en starten de app |
+
+Handmatig starten:
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python butterfly_viewer/rti_compare.py [A.ptm] [B.rti]
+```
+
+Alleen het zichtbare deel van het beeld wordt herbelicht, op schermresolutie. Daardoor blijft
+ook een opname van 4000 × 3000 pixels vlot (ongeveer 0,1 s per beeld).
+
+### Weggelaten t.o.v. Butterfly Viewer
+- de Windows-installer (`installer/`) en `environment.yml` (vastgezet op Python 3.6).
+  In plaats daarvan: `requirements.txt` en de startbestanden.
+
+### Aangepast in Butterfly Viewer
+Kleine reparaties zodat het origineel ook op nieuwe Python-versies (3.10+) werkt:
+kommagetallen waar Qt hele getallen verwacht, en `import sip` → `from PyQt5 import sip`.
+
+## Licentie
+GPL-3.0-or-later, net als Butterfly Viewer (zie `LICENSE.txt`). Originele README: `README-butterfly-original.md`.

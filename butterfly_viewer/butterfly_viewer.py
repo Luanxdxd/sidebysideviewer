@@ -18,7 +18,10 @@ Credits:
 
 
 import argparse
-import sip
+try:
+    from PyQt5 import sip  # PyQt5 >= 5.11
+except ImportError:
+    import sip
 import time
 import os
 from datetime import datetime
@@ -1128,7 +1131,7 @@ class MultiViewMainWindow(QtWidgets.QMainWindow):
         
             # Use mouse position to grab scene coordinates (activeMdiChild?)
             active_view = self.activeMdiChild._view_main_topleft
-            point_of_mouse_on_scene = active_view.mapToScene(point_of_mouse_on_viewport.x(), point_of_mouse_on_viewport.y())
+            point_of_mouse_on_scene = active_view.mapToScene(int(point_of_mouse_on_viewport.x()), int(point_of_mouse_on_viewport.y()))
 
             if not self._label_mouse.isVisible():
                 self._label_mouse.show()
