@@ -35,3 +35,10 @@ coefficient layout (assumed per colour plane), HSH scale/bias, and row orientati
 - The owner starts the app with the start scripts; keep those working on Windows and macOS.
 - User-facing UI text in the app is English (like the web tool); README is Dutch.
 - Run headless checks with `QT_QPA_PLATFORM=offscreen`.
+
+## Planned (later)
+- Ready-to-run downloads so users need no Python or Terminal: bundle the app with
+  PyInstaller (Windows .exe folder, macOS .app) and build it with GitHub Actions on
+  Windows and macOS runners, published as GitHub Releases (e.g. RTI-Compare-Windows.zip,
+  RTI-Compare-Mac.zip). Unsigned for now: first launch needs "More info → Run anyway"
+  (Windows) or right-click → Open (Mac). Keep the start scripts for developers.
