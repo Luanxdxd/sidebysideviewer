@@ -18,6 +18,7 @@ from datetime import datetime
 from PyQt5 import QtCore, QtGui, QtWidgets
 
 from rti_formats import load_rti, RtiError, FILE_FILTER
+import theme
 from rti_canvas import RtiCanvas, Layer, DEFAULT_LIGHT, describe_light, preset_light
 
 APPNAME = "RTI Compare"
@@ -51,26 +52,94 @@ class LoadWorker(QtCore.QThread):
             self.failed.emit(self.index, "Could not load the file: %r" % e)
 
 
-class SourceRow(QtWidgets.QWidget):
-    """'A [label] [file] [Choose file…]' row in the toolbar."""
+class Switch(QtWidgets.QCheckBox):
+    """Modern on/off switch (a QCheckBox drawn as a sliding toggle)."""
 
-    def __init__(self, letter, color, parent=None):
+    def sizeHint(self):
+        fm = self.fontMetrics()
+        return QtCore.QSize(40 + fm.horizontalAdvance(self.text()), max(22, fm.height() + 4))
+
+    def hitButton(self, pos):
+        return self.rect().contains(pos)
+
+    def paintEvent(self, event):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.Antialiasing)
+        y = self.height() / 2
+        track = QtCore.QRectF(0, y - 8, 30, 16)
+        on = self.isChecked()
+        color = QtGui.QColor(theme.ACCENT if on else theme.BORDER)
+        if not self.isEnabled():
+            color.setAlpha(110)
+        p.setPen(QtCore.Qt.NoPen)
+        p.setBrush(color)
+        p.drawRoundedRect(track, 8, 8)
+        p.setBrush(QtGui.QColor("#111111" if on else theme.TEXT))
+        p.drawEllipse(QtCore.QPointF(track.right() - 8 if on else track.left() + 8, y), 5.5, 5.5)
+        p.setPen(QtGui.QColor(theme.TEXT if self.isEnabled() else theme.MUTED))
+        p.drawText(QtCore.QRectF(40, 0, self.width() - 40, self.height()),
+                   QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft, self.text())
+
+
+def divider():
+    line = QtWidgets.QFrame()
+    line.setObjectName("divider")
+    line.setFixedWidth(1)
+    line.setFixedHeight(26)
+    return line
+
+
+def group_title(text):
+    label = QtWidgets.QLabel(text.upper())
+    label.setObjectName("groupTitle")
+    return label
+
+
+def segmented(labels, checkable=False):
+    """Buttons glued together. Returns (widget, [buttons])."""
+    box = QtWidgets.QWidget()
+    layout = QtWidgets.QHBoxLayout(box)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(0)
+    buttons = []
+    for i, text in enumerate(labels):
+        b = QtWidgets.QPushButton(text)
+        b.setCheckable(checkable)
+        b.setObjectName("segLeft" if i == 0 else "segRight" if i == len(labels) - 1 else "segMid")
+        b.setCursor(QtCore.Qt.PointingHandCursor)
+        layout.addWidget(b)
+        buttons.append(b)
+    return box, buttons
+
+
+class SourceRow(QtWidgets.QWidget):
+    """'(A) [label] [file] [Choose…]' card in the header."""
+
+    def __init__(self, letter, parent=None):
         super().__init__(parent)
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
         tag = QtWidgets.QLabel(letter)
-        tag.setFixedWidth(24)
+        tag.setObjectName("tag" + letter)
         tag.setAlignment(QtCore.Qt.AlignCenter)
-        tag.setStyleSheet("background:%s;color:black;font-weight:bold;border-radius:4px;padding:2px;" % color)
         self.label_edit = QtWidgets.QLineEdit()
-        self.label_edit.setPlaceholderText("Label, e.g. Capture %s – 19 Oct" % letter)
-        self.label_edit.setFixedWidth(190)
+        self.label_edit.setPlaceholderText("Label for %s" % letter)
+        self.label_edit.setFixedWidth(180)
         self.path_edit = QtWidgets.QLineEdit()
         self.path_edit.setReadOnly(True)
         self.path_edit.setPlaceholderText("No file chosen (.ptm or .rti)")
-        self.button = QtWidgets.QPushButton("Choose file…")
-        for w in (tag, self.label_edit, self.path_edit, self.button):
-            layout.addWidget(w)
+        self.path_edit.setMinimumWidth(120)
+        self.button = QtWidgets.QPushButton("Choose…")
+        self.button.setCursor(QtCore.Qt.PointingHandCursor)
+        layout.addWidget(tag)
+        layout.addWidget(self.label_edit)
+        layout.addWidget(self.path_edit, 1)
+        layout.addWidget(self.button)
+
+    def show_path(self, path):
+        self.path_edit.setText(os.path.basename(path))
+        self.path_edit.setToolTip(path)
 
 
 class RtiCompareWindow(QtWidgets.QMainWindow):
@@ -90,9 +159,6 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         self._build_toolbar()
         self._build_align_dock()
         self._build_menus()
-        self.statusBar().showMessage(
-            "Drag: pan  ·  Scroll wheel: zoom  ·  Ctrl/⌘ + drag: move light (centre = from above, edge = raking light)"
-            "  ·  Curtain: drag the handle or use ← →")
         self._restore_settings()
         self.set_mode(self.mode, force=True)
 
@@ -105,10 +171,11 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         side = QtWidgets.QSplitter()
         side.addWidget(self.canvas_a)
         side.addWidget(self.canvas_b)
-        side.setHandleWidth(4)
+        side.setHandleWidth(2)
         self.stack = QtWidgets.QStackedWidget()
         self.stack.addWidget(side)
         self.stack.addWidget(self.canvas_c)
+        self.stack.setObjectName("stage")
         self.setCentralWidget(self.stack)
 
         for canvas in self.canvases():
@@ -124,78 +191,131 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         return [self.canvas_c] if self.mode == "curtain" else [self.canvas_a, self.canvas_b]
 
     def _build_toolbar(self):
-        bar = QtWidgets.QWidget()
-        grid = QtWidgets.QVBoxLayout(bar)
-        grid.setContentsMargins(8, 6, 8, 6)
+        header = QtWidgets.QWidget()
+        header.setObjectName("header")
+        outer = QtWidgets.QVBoxLayout(header)
+        outer.setContentsMargins(16, 10, 16, 10)
+        outer.setSpacing(10)
 
-        self.sources = [SourceRow("A", "#6fb7ff"), SourceRow("B", "#ffb36f")]
-        for i, row in enumerate(self.sources):
-            row.button.clicked.connect(lambda _, i=i: self.choose_file(i))
-            row.label_edit.textChanged.connect(lambda text, i=i: self.on_label_changed(i, text))
-            grid.addWidget(row)
-
-        controls = QtWidgets.QHBoxLayout()
-        self.btn_side = QtWidgets.QPushButton("Side by side", checkable=True)
-        self.btn_curtain = QtWidgets.QPushButton("Curtain", checkable=True)
+        # Row 1: title · mode switch · screenshot · menu
+        top = QtWidgets.QHBoxLayout()
+        title = QtWidgets.QLabel(APPNAME)
+        title.setObjectName("title")
+        top.addWidget(title)
+        top.addStretch(1)
+        modes, (self.btn_side, self.btn_curtain) = segmented(["Side by side", "Curtain"], checkable=True)
         group = QtWidgets.QButtonGroup(self)
         group.addButton(self.btn_side)
         group.addButton(self.btn_curtain)
         self.btn_side.clicked.connect(lambda: self.set_mode("side"))
         self.btn_curtain.clicked.connect(lambda: self.set_mode("curtain"))
-        self.chk_link_view = QtWidgets.QCheckBox("Link view", checked=True)
-        self.chk_link_light = QtWidgets.QCheckBox("Link light", checked=True)
+        top.addWidget(modes)
+        top.addStretch(1)
+        btn_shot = QtWidgets.QPushButton("Screenshot")
+        btn_shot.setObjectName("primary")
+        btn_shot.setToolTip("Save A and B next to each other as a PNG (Ctrl+S)")
+        btn_shot.setCursor(QtCore.Qt.PointingHandCursor)
+        btn_shot.clicked.connect(self.screenshot)
+        top.addWidget(btn_shot)
+        self.menu_button = QtWidgets.QToolButton()
+        self.menu_button.setObjectName("menuButton")
+        self.menu_button.setText("☰")
+        self.menu_button.setToolTip("More")
+        self.menu_button.setPopupMode(QtWidgets.QToolButton.InstantPopup)
+        top.addWidget(self.menu_button)
+        outer.addLayout(top)
+
+        # Row 2: the two captures
+        sources = QtWidgets.QHBoxLayout()
+        sources.setSpacing(16)
+        self.sources = [SourceRow("A"), SourceRow("B")]
+        for i, row in enumerate(self.sources):
+            row.button.clicked.connect(lambda _, i=i: self.choose_file(i))
+            row.label_edit.textChanged.connect(lambda text, i=i: self.on_label_changed(i, text))
+            sources.addWidget(row, 1)
+        outer.addLayout(sources)
+
+        # Row 3: view · light · alignment
+        tools = QtWidgets.QHBoxLayout()
+        tools.setSpacing(10)
+        tools.addWidget(group_title("View"))
+        self.chk_link_view = Switch("Link view")
+        self.chk_link_light = Switch("Link light")
+        for s in (self.chk_link_view, self.chk_link_light):
+            s.setChecked(True)
+            s.setCursor(QtCore.Qt.PointingHandCursor)
+        self.chk_link_view.setToolTip("A and B pan and zoom together")
+        self.chk_link_light.setToolTip("A and B get the same light")
         self.chk_link_view.toggled.connect(lambda on: on and self.on_view_changed(self._last_view or self.canvas_a))
         self.chk_link_light.toggled.connect(lambda on: on and self.on_light_changed(self._last_light or self.canvas_a))
         self._last_view = self._last_light = None
-        btn_reset_view = QtWidgets.QPushButton("Reset view")
+        resets, (btn_reset_view, btn_reset_light) = segmented(["Reset view", "Reset light"])
         btn_reset_view.clicked.connect(self.reset_view)
-        btn_reset_light = QtWidgets.QPushButton("Reset light")
         btn_reset_light.clicked.connect(lambda: self.set_light_all(DEFAULT_LIGHT))
-        for w in (self.btn_side, self.btn_curtain):
-            controls.addWidget(w)
-        controls.addSpacing(16)
-        for w in (self.chk_link_view, self.chk_link_light, btn_reset_view, btn_reset_light):
-            controls.addWidget(w)
-        controls.addSpacing(16)
+        for w in (self.chk_link_view, self.chk_link_light, resets):
+            tools.addWidget(w)
 
-        controls.addWidget(QtWidgets.QLabel("Raking light from"))
-        for direction in ("top", "right", "bottom", "left"):
-            b = QtWidgets.QPushButton(direction.capitalize())
-            b.setToolTip("Light from the %s" % direction)
+        tools.addSpacing(6)
+        tools.addWidget(divider())
+        tools.addSpacing(6)
+        tools.addWidget(group_title("Raking light"))
+        directions = ["top", "right", "bottom", "left"]
+        presets, buttons = segmented(["Top", "Right", "Bottom", "Left"])
+        for direction, b in zip(directions, buttons):
+            b.setToolTip("Raking light from the %s" % direction)
             b.clicked.connect(lambda _, d=direction: self.apply_preset(d))
-            controls.addWidget(b)
-        controls.addWidget(QtWidgets.QLabel("at"))
+        tools.addWidget(presets)
+        at = QtWidgets.QLabel("at")
+        at.setObjectName("muted")
+        tools.addWidget(at)
         self.elevation = QtWidgets.QComboBox()
         for deg in (5, 10, 15, 20, 30, 45):
             self.elevation.addItem("%d°" % deg, deg)
         self.elevation.setCurrentIndex(2)
         self.elevation.setToolTip("Elevation of the light above the surface")
-        controls.addWidget(self.elevation)
+        tools.addWidget(self.elevation)
         b = QtWidgets.QPushButton("Overhead")
         b.setToolTip("Light straight from above")
         b.clicked.connect(lambda: self.apply_preset("overhead"))
-        controls.addWidget(b)
-        controls.addSpacing(16)
+        tools.addWidget(b)
 
-        self.btn_align = QtWidgets.QPushButton("Align B…", checkable=True)
+        tools.addSpacing(6)
+        tools.addWidget(divider())
+        tools.addSpacing(6)
+        self.btn_align = QtWidgets.QPushButton("Align B")
+        self.btn_align.setCheckable(True)
+        self.btn_align.setToolTip("Shift, scale or rotate B so it lines up with A")
         self.btn_align.toggled.connect(lambda on: self.align_dock.setVisible(on))
-        btn_shot = QtWidgets.QPushButton("Screenshot (PNG)")
-        btn_shot.clicked.connect(self.screenshot)
-        controls.addWidget(self.btn_align)
-        controls.addWidget(btn_shot)
-        controls.addStretch(1)
-        grid.addLayout(controls)
+        tools.addWidget(self.btn_align)
+        tools.addStretch(1)
+        outer.addLayout(tools)
+
+        for b in header.findChildren(QtWidgets.QPushButton):
+            b.setCursor(QtCore.Qt.PointingHandCursor)
 
         toolbar = QtWidgets.QToolBar("Controls")
         toolbar.setMovable(False)
-        toolbar.addWidget(bar)
+        toolbar.setFloatable(False)
+        toolbar.toggleViewAction().setVisible(False)
+        toolbar.setStyleSheet("QToolBar { border: none; padding: 0; spacing: 0; }")
+        toolbar.addWidget(header)
         self.addToolBar(QtCore.Qt.TopToolBarArea, toolbar)
+
+        hints = QtWidgets.QLabel(
+            "Drag: pan   ·   Scroll: zoom   ·   Ctrl/⌘ + drag: light (centre = from above, edge = raking)"
+            "   ·   Curtain: drag the handle or ← →")
+        self.statusBar().addWidget(hints, 1)
+        self.statusBar().setSizeGripEnabled(False)
 
     def _build_align_dock(self):
         self.align_dock = QtWidgets.QDockWidget("Align capture B", self)
         self.align_dock.setFeatures(QtWidgets.QDockWidget.DockWidgetClosable)
         panel = QtWidgets.QWidget()
+        panel.setObjectName("alignPanel")
+        panel.setMinimumWidth(260)
         form = QtWidgets.QFormLayout(panel)
+        form.setContentsMargins(14, 14, 14, 14)
+        form.setVerticalSpacing(10)
         self.align_inputs = {}
         specs = [("dx", "Shift →", "px", -100000, 100000, 1, 0),
                  ("dy", "Shift ↓", "px", -100000, 100000, 1, 0),
@@ -208,16 +328,19 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
             box.setDecimals(decimals)
             box.setSuffix(" " + suffix)
             box.setKeyboardTracking(False)
+            box.setButtonSymbols(QtWidgets.QAbstractSpinBox.NoButtons)
             box.valueChanged.connect(self.on_align_input)
             form.addRow(label, box)
             self.align_inputs[key] = box
         reset = QtWidgets.QPushButton("Reset alignment")
+        reset.setCursor(QtCore.Qt.PointingHandCursor)
         reset.clicked.connect(lambda: self.write_align(NO_ALIGNMENT) or self.on_align_input())
         form.addRow(reset)
         hint = QtWidgets.QLabel(
             "Tip: switch to <b>Curtain</b> and move the handle over a sharp detail. "
-            "Click in a field and use the arrow keys ↑ ↓ to adjust in small steps. "
+            "Click in a field and use the arrow keys ↑ ↓ to adjust in small steps.<br><br>"
             "Pixels are image pixels of capture A. The alignment is remembered per pair of files.")
+        hint.setObjectName("muted")
         hint.setWordWrap(True)
         form.addRow(hint)
         self.align_dock.setWidget(panel)
@@ -226,18 +349,23 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         self.align_dock.visibilityChanged.connect(lambda v: self.btn_align.setChecked(v))
 
     def _build_menus(self):
-        m = self.menuBar().addMenu("&File")
-        m.addAction("Open capture &A…", lambda: self.choose_file(0), "Ctrl+1")
-        m.addAction("Open capture &B…", lambda: self.choose_file(1), "Ctrl+2")
-        m.addSeparator()
-        m.addAction("&Screenshot (PNG)…", self.screenshot, "Ctrl+S")
-        m.addSeparator()
-        m.addAction("&Quit", self.close, "Ctrl+Q")
+        """Everything else lives in the ☰ menu; shortcuts work from the whole window."""
+        m = QtWidgets.QMenu(self)
 
-        m = self.menuBar().addMenu("&View")
-        m.addAction("&Side by side", lambda: self.set_mode("side"), "Ctrl+D")
-        m.addAction("&Curtain", lambda: self.set_mode("curtain"), "Ctrl+K")
-        m.addAction("&Reset view", self.reset_view, "Ctrl+0")
+        def act(text, slot, shortcut=None):
+            a = m.addAction(text, slot)
+            if shortcut:
+                a.setShortcut(QtGui.QKeySequence(shortcut))
+            self.addAction(a)
+            return a
+
+        act("Open capture A…", lambda: self.choose_file(0), "Ctrl+1")
+        act("Open capture B…", lambda: self.choose_file(1), "Ctrl+2")
+        m.addSeparator()
+        act("Side by side", lambda: self.set_mode("side"), "Ctrl+D")
+        act("Curtain", lambda: self.set_mode("curtain"), "Ctrl+K")
+        act("Reset view", self.reset_view, "Ctrl+0")
+        act("Screenshot (PNG)…", self.screenshot, "Ctrl+S")
         m.addSeparator()
         self.act_flip = m.addAction("Files are stored bottom-up (flip vertically)")
         self.act_flip.setCheckable(True)
@@ -245,9 +373,10 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         self.act_flip.setToolTip("PTM and RTI files store the bottom row first. "
                                  "Switch off if your captures appear upside down.")
         self.act_flip.toggled.connect(self.reload_all)
-
-        m = self.menuBar().addMenu("&Help")
-        m.addAction("How to use", self.show_help)
+        m.addSeparator()
+        act("How to use", self.show_help, "F1")
+        act("Quit", self.close, "Ctrl+Q")
+        self.menu_button.setMenu(m)
 
     # ------------------------------------------------------------------ files
 
@@ -263,8 +392,7 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         self.settings.setValue("lastDir", os.path.dirname(path))
         self.settings.setValue("path%s" % "AB"[index], path)
         row = self.sources[index]
-        row.path_edit.setText(path)
-        row.path_edit.setToolTip(path)
+        row.show_path(path)
         if not row.label_edit.text():
             row.label_edit.setText(os.path.splitext(os.path.basename(path))[0])
         self.images[index] = None
@@ -454,7 +582,7 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
 
     def show_help(self):
         QtWidgets.QMessageBox.information(self, "How to use", (
-            "1. Click 'Choose file…' at A and at B and pick a .ptm or .rti file\n"
+            "1. Click 'Choose…' at A and at B and pick a .ptm or .rti file\n"
             "   (or drag a file onto the left/right picture).\n"
             "2. Choose 'Side by side' or 'Curtain'.\n\n"
             "Drag: pan\nScroll wheel: zoom around the mouse\n"
@@ -462,9 +590,9 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
             "Curtain: drag the white handle, or use the arrow keys (Shift = bigger steps)\n\n"
             "Link view / Link light: A and B move and are lit together.\n"
             "Raking light from …: fixed light directions, to compare exactly the same light.\n"
-            "Align B…: shift, scale or rotate B if the captures don't line up. Check with the curtain.\n"
+            "Align B: shift, scale or rotate B if the captures don't line up. Check with the curtain.\n"
             "Screenshot: A and B next to each other with labels, light, alignment and date.\n\n"
-            "If your captures appear upside down: menu View → 'Files are stored bottom-up'."))
+            "If your captures appear upside down: the ☰ menu → 'Files are stored bottom-up'."))
 
     # ------------------------------------------------------------------ settings
 
@@ -547,6 +675,7 @@ def main():
     app = QtWidgets.QApplication(sys.argv)
     app.setOrganizationName("sidebysideviewer")
     app.setApplicationName(APPNAME)
+    theme.apply_theme(app)
     win = RtiCompareWindow()
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     if args:

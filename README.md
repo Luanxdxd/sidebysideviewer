@@ -48,7 +48,7 @@ In de map **`voorbeelden`** staan twee kunstmatige test-PTM's. In opname B is ee
 
 ## Gebruik
 
-1. Klik bij **A** op **Choose file…** en kies een .ptm- of .rti-bestand. Doe hetzelfde bij **B**.
+1. Klik bij **A** op **Choose…** en kies een .ptm- of .rti-bestand. Doe hetzelfde bij **B**.
    Je kunt een bestand ook op het linker of rechter beeld slepen.
    Vul eventueel een label in, bijvoorbeeld "Glas – 19 okt".
 2. Kies **Side by side** (naast elkaar) of **Curtain**.
@@ -63,13 +63,13 @@ In de map **`voorbeelden`** staan twee kunstmatige test-PTM's. In opname B is ee
 - **Link view / Link light**: A en B bewegen en worden belicht samen (standaard aan).
 - **Raking light from Top/Right/Bottom/Left at …°**: vaste lichtrichtingen (strijklicht),
   zodat je steeds exact hetzelfde licht vergelijkt. **Overhead** = recht van boven.
-- **Align B…**: verschuif, schaal of draai B als de opnames niet precies op elkaar liggen.
+- **Align B**: verschuif, schaal of draai B als de opnames niet precies op elkaar liggen.
   Controleer dat met de curtain. De uitlijning wordt per paar bestanden onthouden.
   Heeft B een andere resolutie, dan wordt B automatisch even breed gemaakt als A.
-- **Screenshot (PNG)**: A en B naast elkaar, met dezelfde uitsnede en hetzelfde licht,
+- **Screenshot** (geel, rechtsboven): A en B naast elkaar, met dezelfde uitsnede en hetzelfde licht,
   met labels, lichtrichting, uitlijning en datum.
 - De app onthoudt je laatste bestanden, labels, curtain-positie en uitlijningen.
-- **Staan je opnames op z'n kop?** Zet in het menu **View** het vinkje bij
+- **Staan je opnames op z'n kop?** Zet in het menu **☰** (rechtsboven) het vinkje bij
   "Files are stored bottom-up" uit.
 
 ### Welke bestanden werken?
@@ -88,6 +88,7 @@ In de map **`voorbeelden`** staan twee kunstmatige test-PTM's. In opname B is ee
 |---|---|
 | `app/rti_compare.py` | **startpunt**: hoofdvenster, knoppen, modi, laden, uitlijning, screenshot |
 | `app/rti_canvas.py` | beeldvlak: pannen/zoomen, licht, curtain, lichtbol |
+| `app/theme.py` | donker, modern uiterlijk (kleuren gelijk aan de webtool) |
 | `app/rti_formats.py` | inlezen en herbelichten van .ptm en .rti (HSH) met numpy |
 | `start-windows.bat`, `start-mac.command`, `start-linux.sh` | maken de eerste keer `.venv` aan en starten de app |
 

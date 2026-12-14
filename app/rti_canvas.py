@@ -20,6 +20,8 @@ import math
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 
+import theme
+
 DEFAULT_LIGHT = (0.5, 0.5)  # same starting light as the OpenLIME exports
 MAX_ZOOM = 16.0
 
@@ -244,7 +246,7 @@ class RtiCanvas(QtWidgets.QWidget):
         if not self.fitted and self.reference_size():
             self.fit_view()
         painter = QtGui.QPainter(self)
-        painter.fillRect(self.rect(), QtCore.Qt.black)
+        painter.fillRect(self.rect(), QtGui.QColor(theme.BG))
         try:
             self.paint_layers(painter)
         except MemoryError:
@@ -253,80 +255,128 @@ class RtiCanvas(QtWidgets.QWidget):
         painter.end()
 
     def _paint_overlays(self, painter):
-        font = painter.font()
-        font.setPointSizeF(10)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        painter.setRenderHint(QtGui.QPainter.TextAntialiasing)
+        font = QtGui.QFont(self.font())
+        font.setPointSizeF(9.5)
+        font.setWeight(QtGui.QFont.DemiBold)
         painter.setFont(font)
         fm = QtGui.QFontMetrics(font)
+        card = QtGui.QColor(17, 17, 17, 190)
 
-        def tag(text, right=False):
+        def pill(text, color, right=False):
             if not text:
                 return
-            w = fm.horizontalAdvance(text) + 16
-            x = self.width() - w - 8 if right else 8
-            painter.fillRect(QtCore.QRect(x, 8, w, fm.height() + 8), QtGui.QColor(0, 0, 0, 160))
-            painter.setPen(QtCore.Qt.white)
-            painter.drawText(QtCore.QRect(x, 8, w, fm.height() + 8), QtCore.Qt.AlignCenter, text)
+            w = fm.horizontalAdvance(text) + 36
+            h = fm.height() + 12
+            x = self.width() - w - 12 if right else 12
+            rect = QtCore.QRectF(x, 12, w, h)
+            painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 30), 1))
+            painter.setBrush(card)
+            painter.drawRoundedRect(rect, h / 2, h / 2)
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(QtGui.QColor(color))
+            painter.drawEllipse(QtCore.QPointF(x + 14, rect.center().y()), 4.5, 4.5)
+            painter.setPen(QtGui.QColor(theme.TEXT))
+            painter.drawText(rect.adjusted(26, 0, -10, 0), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft, text)
 
-        labels = [(i, l.label) for i, l in self.visible_layers()]
-        for i, text in labels:
-            tag(text, right=(self.show == "curtain" and i == 1))
+        for i, layer in self.visible_layers():
+            pill(layer.label, theme.COLOR_A if i == 0 else theme.COLOR_B,
+                 right=(self.show == "curtain" and i == 1))
 
         if self.show == "curtain" and self.reference_size():
             x = round(self.split * self.width())
-            painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 220), 2))
+            painter.setPen(QtGui.QPen(QtGui.QColor(0, 0, 0, 90), 4))
             painter.drawLine(x, 0, x, self.height())
-            knob = QtCore.QRectF(x - 18, self.height() / 2 - 14, 36, 28)
-            painter.setBrush(QtGui.QColor(255, 255, 255, 230))
+            painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 235), 2))
+            painter.drawLine(x, 0, x, self.height())
+            c = QtCore.QPointF(x, self.height() / 2)
+            painter.setPen(QtGui.QPen(QtGui.QColor(0, 0, 0, 80), 6))
+            painter.setBrush(QtCore.Qt.NoBrush)
+            painter.drawEllipse(c, 18, 18)
             painter.setPen(QtCore.Qt.NoPen)
-            painter.drawRoundedRect(knob, 14, 14)
-            painter.setPen(QtCore.Qt.black)
-            painter.drawText(knob, QtCore.Qt.AlignCenter, "◀▶")
+            painter.setBrush(QtGui.QColor(theme.ACCENT))
+            painter.drawEllipse(c, 18, 18)
+            # two small arrows
+            painter.setBrush(QtGui.QColor("#111111"))
+            for sign in (-1, 1):
+                tip = c + QtCore.QPointF(sign * 11, 0)
+                painter.drawPolygon(QtGui.QPolygonF([
+                    tip, c + QtCore.QPointF(sign * 4, -6), c + QtCore.QPointF(sign * 4, 6)]))
 
         if self.reference_size():
-            # light ball: a highlight where the light comes from
+            # light card: ball with a highlight where the light comes from, plus angles
             x, y = self.light
-            d = 46
-            box = QtCore.QRectF(10, self.height() - d - 30, d, d)
+            d = 40
+            elevation, azimuth = describe_light(self.light)
+            small = QtGui.QFont(font)
+            small.setPointSizeF(8.5)
+            small.setWeight(QtGui.QFont.Normal)
+            sfm = QtGui.QFontMetrics(small)
+            lines = ["Elevation %d°" % elevation, "Direction %d°" % azimuth]
+            text_w = max(sfm.horizontalAdvance(t) for t in lines)
+            rect = QtCore.QRectF(12, self.height() - d - 24, d + text_w + 34, d + 12)
+            painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 30), 1))
+            painter.setBrush(card)
+            painter.drawRoundedRect(rect, 12, 12)
+            box = QtCore.QRectF(rect.left() + 6, rect.top() + 6, d, d)
             hx, hy = box.center().x() + x * d / 2, box.center().y() - y * d / 2
             grad = QtGui.QRadialGradient(QtCore.QPointF(hx, hy), d * 0.9)
             grad.setColorAt(0.0, QtGui.QColor("#ffffff"))
             grad.setColorAt(0.12, QtGui.QColor("#d9d9d9"))
             grad.setColorAt(0.45, QtGui.QColor("#6d6d6d"))
             grad.setColorAt(0.8, QtGui.QColor("#1d1d1d"))
-            painter.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 90), 1))
+            painter.setPen(QtCore.Qt.NoPen)
             painter.setBrush(QtGui.QBrush(grad))
             painter.drawEllipse(box)
-            painter.setBrush(QtGui.QColor("#ffcc33"))
-            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(QtGui.QColor(theme.ACCENT))
             painter.drawEllipse(QtCore.QPointF(hx, hy), 3, 3)
-            elevation, azimuth = describe_light(self.light)
-            text = "elevation %d° · direction %d°" % (elevation, azimuth)
-            painter.setPen(QtCore.Qt.white)
-            painter.drawText(QtCore.QPointF(10, self.height() - 12), text)
+            painter.setFont(small)
+            painter.setPen(QtGui.QColor(theme.TEXT))
+            tx = box.right() + 12
+            painter.drawText(QtCore.QRectF(tx, box.top(), text_w + 10, d / 2),
+                             QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, lines[0])
+            painter.setPen(QtGui.QColor(theme.MUTED))
+            painter.drawText(QtCore.QRectF(tx, box.center().y(), text_w + 10, d / 2),
+                             QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter, lines[1])
+            painter.setFont(font)
 
         if self._drag == "light":
             # guide circle: the whole hemisphere of light directions
             r = min(self.width(), self.height()) / 2
             c = QtCore.QPointF(self.width() / 2, self.height() / 2)
             painter.setBrush(QtCore.Qt.NoBrush)
-            painter.setPen(QtGui.QPen(QtGui.QColor(255, 204, 51, 160), 1, QtCore.Qt.DashLine))
+            painter.setPen(QtGui.QPen(QtGui.QColor(242, 193, 78, 150), 1.5, QtCore.Qt.DashLine))
             painter.drawEllipse(c, r, r)
-            painter.setBrush(QtGui.QColor("#ffcc33"))
-            painter.drawEllipse(c + QtCore.QPointF(self.light[0] * r, -self.light[1] * r), 6, 6)
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(QtGui.QColor(theme.ACCENT))
+            painter.drawEllipse(c + QtCore.QPointF(self.light[0] * r, -self.light[1] * r), 7, 7)
 
         if self.status:
-            painter.setPen(QtGui.QColor("#ff8080") if self.status_is_error else QtCore.Qt.white)
+            painter.setPen(QtGui.QColor(theme.ERROR) if self.status_is_error else QtGui.QColor(theme.TEXT))
             rect = self.rect().adjusted(40, 40, -40, -40)
             painter.drawText(rect, QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap, self.status)
         elif not self.reference_size():
-            painter.setPen(QtGui.QColor("#9a9a9a"))
-            painter.drawText(self.rect(), QtCore.Qt.AlignCenter,
-                             "Choose a .ptm or .rti file above,\nor drop one here.")
+            # empty state: a drop zone
+            zone = QtCore.QRectF(self.rect()).adjusted(24, 24, -24, -24)
+            painter.setPen(QtGui.QPen(QtGui.QColor(theme.BORDER), 1.5, QtCore.Qt.DashLine))
+            painter.setBrush(QtCore.Qt.NoBrush)
+            painter.drawRoundedRect(zone, 14, 14)
+            which = {"A": "capture A", "B": "capture B", "curtain": "captures A and B"}[self.show]
+            big = QtGui.QFont(font)
+            big.setPointSizeF(12)
+            painter.setFont(big)
+            painter.setPen(QtGui.QColor(theme.TEXT))
+            painter.drawText(zone.adjusted(0, 0, 0, -24), QtCore.Qt.AlignCenter, "Drop %s here" % which)
+            painter.setFont(font)
+            painter.setPen(QtGui.QColor(theme.MUTED))
+            painter.drawText(zone.adjusted(0, 28, 0, 0), QtCore.Qt.AlignCenter,
+                             "or click Choose… above  ·  .ptm or .rti")
 
     # ------------------------------------------------------------------ mouse & keys
 
     def _near_handle(self, pos):
-        return self.show == "curtain" and abs(pos.x() - self.split * self.width()) < 12
+        return self.show == "curtain" and abs(pos.x() - self.split * self.width()) < 20
 
     def mousePressEvent(self, e):
         if e.button() != QtCore.Qt.LeftButton:
