@@ -18,7 +18,8 @@ from datetime import datetime
 from PyQt5 import QtCore, QtGui, QtWidgets
 
 from rti_formats import load_rti, RtiError, FILE_FILTER
-from rti_canvas import RtiCanvas, Layer, DEFAULT_LIGHT, describe_light, preset_light
+import rti_gpu
+from rti_canvas import make_canvases, Layer, DEFAULT_LIGHT, describe_light, preset_light
 
 APPNAME = "RTI Compare"
 NO_ALIGNMENT = {"dx": 0.0, "dy": 0.0, "scale": 100.0, "rotation": 0.0}
@@ -99,9 +100,8 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------------ UI
 
     def _build_canvases(self):
-        self.canvas_a = RtiCanvas("A")
-        self.canvas_b = RtiCanvas("B")
-        self.canvas_c = RtiCanvas("curtain")
+        canvases, self.uses_gpu, self.renderer_name = make_canvases(["A", "B", "curtain"])
+        self.canvas_a, self.canvas_b, self.canvas_c = canvases
         side = QtWidgets.QSplitter()
         side.addWidget(self.canvas_a)
         side.addWidget(self.canvas_b)
@@ -190,6 +190,11 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         toolbar.setMovable(False)
         toolbar.addWidget(bar)
         self.addToolBar(QtCore.Qt.TopToolBarArea, toolbar)
+
+        renderer = QtWidgets.QLabel("Graphics card" if self.uses_gpu else "No graphics card: slower light")
+        renderer.setToolTip("The light is calculated by the %s.\n%s" % (
+            "graphics card" if self.uses_gpu else "processor", self.renderer_name))
+        self.statusBar().addPermanentWidget(renderer)
 
     def _build_align_dock(self):
         self.align_dock = QtWidgets.QDockWidget("Align capture B", self)
@@ -494,6 +499,10 @@ class RtiCompareWindow(QtWidgets.QMainWindow):
         self.settings.setValue("geometry", self.saveGeometry())
         for worker in list(self.workers):
             worker.wait(5000)
+        if self.uses_gpu:
+            for canvas in self.canvases():
+                canvas.hide()  # no more drawing
+            next((c for c in self.canvases() if c.gl is not None), self.canvas_a).release_graphics()
         super().closeEvent(e)
 
 
@@ -565,6 +574,7 @@ def main():
     QtCore.QSettings.setDefaultFormat(QtCore.QSettings.IniFormat)
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling, True)
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps, True)
+    rti_gpu.setup_before_app()
     app = QtWidgets.QApplication(sys.argv)
     app.setOrganizationName("sidebysideviewer")
     app.setApplicationName(APPNAME)
