@@ -43,3 +43,18 @@ files, and when a release is published on GitHub attaches RTI-Compare-Windows.zi
 This cloud environment may not push tags: the owner publishes releases in the GitHub UI.
 Unsigned: first launch needs "More info → Run anyway" (Windows) or
 right-click → Open (Mac). The start scripts stay for developers.
+
+## Next steps (agreed with the owner)
+1. Merge branch `modern-ui` (dark theme, new header, app/theme.py) into `main`.
+2. Then, on a new branch, move relighting to the GPU (QOpenGLWidget + fragment shader,
+   like OpenLIME in the web tool), mainly in `app/rti_canvas.py`. Keep the numpy renderer
+   as a fallback when OpenGL is not available.
+   Why: measured on a 6000×4000 capture, half of a 2560-wide screen, CPU relighting takes
+   120–230 ms per pane for HSH .rti (50–70 ms for PTM), so side by side gives 2–4 fps.
+   To cope, light dragging renders every 3rd pixel (`draft`), which looks pixelated.
+   Also wasteful: a 25% margin around the view is rendered even on light changes (~2.25×
+   the work), rendering is at logical (not device) pixels so Retina looks soft, and
+   zoomed-out views subsample with a stride (jagged).
+   Goal: smooth light dragging at full resolution, no draft mode; screenshot, curtain,
+   alignment and linked view/light must keep working; `--selftest` must still pass
+   (it runs offscreen in CI, so the CPU fallback must be used there).
