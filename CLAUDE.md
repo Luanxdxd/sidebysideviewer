@@ -17,7 +17,14 @@ glass has degraded between captures a month apart.
 - `app/rti_compare.py` — entry point and main window (toolbar, modes, loading in a QThread,
   alignment dock, screenshot, QSettings).
 - `app/rti_canvas.py` — canvas widget: pan/zoom camera in reference (A) pixels, light control,
-  curtain handle, overlays. Renders only the visible region at screen resolution, cached.
+  curtain handle, overlays. Two versions from `make_canvases()`: `GpuCanvas` (QOpenGLWidget)
+  and the fallback `CpuCanvas` (numpy; only the visible region, coarser while dragging light).
+- `app/rti_gpu.py` — OpenGL 2 relighting: coefficients in RGBA textures (shared by all canvases,
+  uploaded in strips while numpy draws), shader does value = raw * weights + constant. `probe()`
+  picks GPU or CPU; the CPU is used offscreen, without a driver, when a capture doesn't fit, or
+  with `RTI_COMPARE_CPU=1`. Don't use PyQt5's `gl.glTex(Sub)Image2D`: it crashes (seen on
+  Windows, PyQt5 5.15.11); use `QOpenGLTexture.setData`. `win.grab()` misses overlays on a
+  GpuCanvas: take test pictures with `QScreen.grabWindow`.
 - `app/rti_formats.py` — PTM (LRGB/RGB/LUM, uncompressed) and HSH .rti (4/9/16 terms, 8-bit)
   readers and relighting with numpy. Rows are flipped on load (files are bottom-up);
   View menu can switch this off.
@@ -44,17 +51,12 @@ This cloud environment may not push tags: the owner publishes releases in the Gi
 Unsigned: first launch needs "More info → Run anyway" (Windows) or
 right-click → Open (Mac). The start scripts stay for developers.
 
-## Next steps (agreed with the owner)
-1. Merge branch `modern-ui` (dark theme, new header, app/theme.py) into `main`.
-2. Then, on a new branch, move relighting to the GPU (QOpenGLWidget + fragment shader,
-   like OpenLIME in the web tool), mainly in `app/rti_canvas.py`. Keep the numpy renderer
-   as a fallback when OpenGL is not available.
-   Why: measured on a 6000×4000 capture, half of a 2560-wide screen, CPU relighting takes
-   120–230 ms per pane for HSH .rti (50–70 ms for PTM), so side by side gives 2–4 fps.
-   To cope, light dragging renders every 3rd pixel (`draft`), which looks pixelated.
-   Also wasteful: a 25% margin around the view is rendered even on light changes (~2.25×
-   the work), rendering is at logical (not device) pixels so Retina looks soft, and
-   zoomed-out views subsample with a stride (jagged).
-   Goal: smooth light dragging at full resolution, no draft mode; screenshot, curtain,
-   alignment and linked view/light must keep working; `--selftest` must still pass
-   (it runs offscreen in CI, so the CPU fallback must be used there).
+## Look of the app
+The owner prefers the original look (as on `main`) over the dark "modern UI". Don't merge `modern-ui`;
+it is only kept. Branch `modern-ui-gpu` is the modern UI with the GPU relighting.
+
+## Status of the GPU relighting (branch `gpu-relighting`)
+Differs at most 1/255 from numpy for all formats (synthetic data). Measured on Intel UHD Graphics,
+two 6000×4000 HSH-9 captures: 32–60 fps while moving the light; copying to the card takes about 6 s.
+`--selftest` runs offscreen and so only covers the CPU fallback. Not tested yet: macOS, screens with
+display scaling (Retina), the PyInstaller build with a GPU, real RTIBuilder files.

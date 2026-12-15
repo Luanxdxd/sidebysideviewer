@@ -13,6 +13,10 @@ Ported from the web tool "RTI Compare" (viewer.js, light.js, curtain.js):
 Coordinates: the "reference" image is capture A (or B if only B is loaded). The camera
 (centre + zoom) is expressed in reference pixels. Capture B is placed on A through its
 alignment transform (B pixels -> A pixels), so a curtain and linked views stay aligned.
+
+Two versions with the same behaviour, see make_canvas():
+    GpuCanvas  relights on the graphics card (rti_gpu.py): full resolution while dragging the light
+    CpuCanvas  relights with numpy: works everywhere, coarser while dragging the light
 """
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -20,8 +24,11 @@ import math
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 
+import rti_gpu
+
 DEFAULT_LIGHT = (0.5, 0.5)  # same starting light as the OpenLIME exports
 MAX_ZOOM = 16.0
+SQUARE_PIXELS_FROM = 2.0  # from this magnification, show image pixels as squares
 
 
 def describe_light(light):
@@ -57,8 +64,8 @@ class Layer:
         self.cache = None
 
 
-class RtiCanvas(QtWidgets.QWidget):
-    """Shows layers[0] (A) and/or layers[1] (B).
+class RtiCanvas:
+    """Shows layers[0] (A) and/or layers[1] (B). Base of CpuCanvas and GpuCanvas.
 
     show: 'A', 'B' or 'curtain' (A left of the handle, B right of it).
     """
@@ -189,7 +196,9 @@ class RtiCanvas(QtWidgets.QWidget):
             if c_key == key and c_step == step and c_rect.contains(needed_rect):
                 return c_rect, c_img
         # render a margin around the visible part, so small pans reuse the cache
-        mx, my = needed_rect.width() // 4 + step, needed_rect.height() // 4 + step
+        # (not while dragging the light: then every picture is used only once)
+        mx, my = (step, step) if self.draft else \
+            (needed_rect.width() // 4 + step, needed_rect.height() // 4 + step)
         rect = needed_rect.adjusted(-mx, -my, mx, my).intersected(
             QtCore.QRect(0, 0, layer.image.width, layer.image.height))
         # align to the step grid
@@ -202,55 +211,47 @@ class RtiCanvas(QtWidgets.QWidget):
         layer.cache = (key, covered, step, qimg)
         return covered, qimg
 
-    def paint_layers(self, painter, only=None, split=None):
-        """Draw the captures (without overlays). only: None, 0 or 1. split: override the curtain."""
-        split = self.split if split is None else split
+    def placed_layers(self, only=None):
+        """[(layer, clip, to_screen, scale)] to draw. only: None, 0 or 1 (then without curtain).
+
+        clip: part of the widget (QRect) the layer may cover.
+        to_screen: image pixels -> widget pixels. scale: widget pixels per image pixel.
+        """
+        placed = []
         ref_to_screen = self.ref_to_screen()
         for index, layer in self.visible_layers():
             if only is not None and index != only:
                 continue
-            painter.save()
+            clip = self.rect()
             if self.show == "curtain" and only is None:
-                split_x = round(split * self.width())
+                split_x = round(self.split * self.width())
                 clip = QtCore.QRect(0, 0, split_x, self.height()) if index == 0 else \
                     QtCore.QRect(split_x, 0, self.width() - split_x, self.height())
-                if clip.width() <= 0:
-                    painter.restore()
-                    continue
-                painter.setClipRect(clip)
             to_screen = layer.to_ref * ref_to_screen
-            from_screen, ok = to_screen.inverted()
-            if not ok:
-                painter.restore()
-                continue
-            needed = from_screen.mapRect(QtCore.QRectF(self.rect())).toAlignedRect().intersected(
-                QtCore.QRect(0, 0, layer.image.width, layer.image.height))
-            if needed.isEmpty():
-                painter.restore()
+            if clip.width() <= 0 or not to_screen.isInvertible():
                 continue
             # screen pixels per image pixel along x (includes alignment scale)
             p0, p1 = to_screen.map(QtCore.QPointF(0, 0)), to_screen.map(QtCore.QPointF(1, 0))
-            scale = math.hypot(p1.x() - p0.x(), p1.y() - p0.y())
-            step = max(1, int(1.0 / scale)) if scale > 0 else 1
-            if self.draft:
-                step *= 3
-            rect, qimg = self._render_layer(layer, needed, step)
-            painter.setTransform(to_screen)
-            painter.setRenderHint(QtGui.QPainter.SmoothPixmapTransform, scale < 2)
-            painter.drawImage(QtCore.QRectF(rect), qimg)
-            painter.restore()
+            placed.append((layer, clip, to_screen, math.hypot(p1.x() - p0.x(), p1.y() - p0.y())))
+        return placed
 
-    def paintEvent(self, event):
-        if not self.fitted and self.reference_size():
-            self.fit_view()
-        painter = QtGui.QPainter(self)
-        painter.fillRect(self.rect(), QtCore.Qt.black)
-        try:
-            self.paint_layers(painter)
-        except MemoryError:
-            self.set_status("Not enough memory to draw this view.", True)
-        self._paint_overlays(painter)
-        painter.end()
+    def paint_with_numpy(self, painter, layer, clip, to_screen, scale):
+        """Draw one placed layer without the graphics card."""
+        from_screen, _ = to_screen.inverted()
+        needed = from_screen.mapRect(QtCore.QRectF(self.rect())).toAlignedRect().intersected(
+            QtCore.QRect(0, 0, layer.image.width, layer.image.height))
+        if needed.isEmpty():
+            return
+        step = max(1, int(1.0 / scale)) if scale > 0 else 1
+        if self.draft:
+            step *= 3
+        rect, qimg = self._render_layer(layer, needed, step)
+        painter.save()
+        painter.setClipRect(clip)
+        painter.setTransform(to_screen)
+        painter.setRenderHint(QtGui.QPainter.SmoothPixmapTransform, scale < SQUARE_PIXELS_FROM)
+        painter.drawImage(QtCore.QRectF(rect), qimg)
+        painter.restore()
 
     def _paint_overlays(self, painter):
         font = painter.font()
@@ -429,12 +430,124 @@ class RtiCanvas(QtWidgets.QWidget):
     # ------------------------------------------------------------------ screenshot
 
     def capture(self, only):
-        """Render capture `only` (0 = A, 1 = B) as the canvas currently shows it, without overlays."""
+        """Capture `only` (0 = A, 1 = B) as the canvas currently shows it, without overlays (QImage)."""
         img = QtGui.QImage(self.size(), QtGui.QImage.Format_RGB32)
         img.fill(QtCore.Qt.black)
         painter = QtGui.QPainter(img)
         draft, self.draft = self.draft, False
-        self.paint_layers(painter, only=only)
+        for placed in self.placed_layers(only):
+            self.paint_with_numpy(painter, *placed)
         self.draft = draft
         painter.end()
         return img
+
+
+class CpuCanvas(RtiCanvas, QtWidgets.QWidget):
+    """Relights with numpy."""
+
+    def paintEvent(self, event):
+        if not self.fitted and self.reference_size():
+            self.fit_view()
+        painter = QtGui.QPainter(self)
+        painter.fillRect(self.rect(), QtCore.Qt.black)
+        try:
+            for placed in self.placed_layers():
+                self.paint_with_numpy(painter, *placed)
+        except MemoryError:
+            self.set_status("Not enough memory to draw this view.", True)
+        self._paint_overlays(painter)
+        painter.end()
+
+
+class GpuCanvas(RtiCanvas, QtWidgets.QOpenGLWidget):
+    """Relights on the graphics card.
+
+    A layer is drawn with numpy as long as its image is still being copied to the graphics
+    card, or if it doesn't fit there.
+    """
+
+    def __init__(self, show, renderer, parent=None):
+        self.renderer = renderer  # shared by all canvases
+        self.gl = None
+        super().__init__(show, parent)
+
+    def initializeGL(self):
+        self.gl = rti_gpu.functions(self.context())
+
+    def _draw(self, placed, width, height, use_scissor):
+        """Draw a prepared layer into the current framebuffer of width x height physical pixels."""
+        layer, clip, to_screen, scale = placed
+        w, h = layer.image.width, layer.image.height
+        corners = []
+        for x, y in ((0, 0), (w, 0), (0, h), (w, h)):
+            p = to_screen.map(QtCore.QPointF(x, y))
+            corners.append((2 * p.x() / self.width() - 1, 1 - 2 * p.y() / self.height()))
+        scissor = None
+        if use_scissor:
+            ratio = width / self.width()
+            x0, x1 = round(clip.left() * ratio), round((clip.left() + clip.width()) * ratio)
+            scissor = (x0, 0, x1 - x0, height)
+        self.renderer.draw(self.gl, layer.image, self.light, corners, scale < SQUARE_PIXELS_FROM, scissor)
+
+    def paintGL(self):
+        if not self.fitted and self.reference_size():
+            self.fit_view()
+        self.gl.glClearColor(0.0, 0.0, 0.0, 1.0)
+        self.gl.glClear(rti_gpu.GL_COLOR_BUFFER_BIT)
+        ratio = self.devicePixelRatioF()
+        width, height = round(self.width() * ratio), round(self.height() * ratio)
+        with_numpy = []
+        for placed in self.placed_layers():
+            state = self.renderer.prepare(self.gl, placed[0].image)
+            if state == "ready":
+                placed[0].invalidate()  # the numpy picture is no longer needed
+                self._draw(placed, width, height, self.show == "curtain")
+            else:
+                with_numpy.append(placed)
+                if state == "busy":
+                    QtCore.QTimer.singleShot(0, self.update)
+        painter = QtGui.QPainter(self)
+        try:
+            for placed in with_numpy:
+                self.paint_with_numpy(painter, *placed)
+        except MemoryError:
+            self.set_status("Not enough memory to draw this view.", True)
+        self._paint_overlays(painter)
+        painter.end()
+
+    def capture(self, only):
+        placed = self.placed_layers(only)
+        if not placed or self.gl is None:
+            return super().capture(only)
+        ratio = self.devicePixelRatioF()
+        width, height = round(self.width() * ratio), round(self.height() * ratio)
+        self.makeCurrent()
+        try:
+            if self.renderer.prepare(self.gl, placed[0][0].image) != "ready":
+                return super().capture(only)
+            fbo = QtGui.QOpenGLFramebufferObject(width, height)
+            fbo.bind()
+            self.gl.glViewport(0, 0, width, height)
+            self.gl.glClearColor(0.0, 0.0, 0.0, 1.0)
+            self.gl.glClear(rti_gpu.GL_COLOR_BUFFER_BIT)
+            self._draw(placed[0], width, height, False)
+            fbo.release()
+            return fbo.toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+        finally:
+            fbo = None  # destroy it while the context is current
+            self.doneCurrent()
+
+    def release_graphics(self):
+        if self.gl is not None:
+            self.makeCurrent()
+            self.renderer.release_all()
+            self.doneCurrent()
+
+
+def make_canvases(shows):
+    """(canvases, uses_gpu, description) for e.g. ['A', 'B', 'curtain']."""
+    usable, description = rti_gpu.probe()
+    if usable:
+        renderer = rti_gpu.GpuRenderer()
+        return [GpuCanvas(show, renderer) for show in shows], True, description
+    return [CpuCanvas(show) for show in shows], False, description

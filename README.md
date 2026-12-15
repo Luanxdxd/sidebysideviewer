@@ -102,6 +102,7 @@ In de map **`voorbeelden`** staan twee kunstmatige test-PTM's. In opname B is ee
 |---|---|
 | `app/rti_compare.py` | **startpunt**: hoofdvenster, knoppen, modi, laden, uitlijning, screenshot |
 | `app/rti_canvas.py` | beeldvlak: pannen/zoomen, licht, curtain, lichtbol |
+| `app/rti_gpu.py` | herbelichten op de videokaart (OpenGL) |
 | `app/rti_formats.py` | inlezen en herbelichten van .ptm en .rti (HSH) met numpy |
 | `start-windows.bat`, `start-mac.command`, `start-linux.sh` | maken de eerste keer `.venv` aan en starten de app |
 | `.github/workflows/build.yml` | bouwt de kant-en-klare Windows- en Mac-versie (PyInstaller) |
@@ -120,8 +121,11 @@ python3 -m venv .venv
 .venv/bin/python app/rti_compare.py [A.ptm] [B.rti]
 ```
 
-Alleen het zichtbare deel van het beeld wordt herbelicht, op schermresolutie. Daardoor blijft
-ook een opname van 4000 × 3000 pixels vlot (ongeveer 0,1 s per beeld).
+Het licht wordt berekend door de videokaart, zodat het ook bij grote opnames vloeiend en scherp
+meebeweegt. Rechtsonder in het venster staat dan **Graphics card**. Kan de videokaart niet gebruikt
+worden, dan rekent de processor: dat werkt hetzelfde, maar het beeld is grover tijdens het slepen
+van het licht. Problemen met de videokaart? Zet de omgevingsvariabele `RTI_COMPARE_CPU=1` om altijd
+de processor te gebruiken.
 
 ### Weggelaten t.o.v. Butterfly Viewer
 De hele originele fotoviewer (meerdere vensters, sliding overlays voor PNG/JPEG/TIFF, linialen,
